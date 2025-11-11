@@ -1592,3 +1592,188 @@ def _signatures_match(sig1, sig2, threshold=0.7):
 
 ---
 
+## 5. Execution Modules
+
+Execution Modules - это модули для управления выполнением задач, включая параллелизацию, рефлексию и самокоррекцию. Промпты содержатся в docstrings.
+
+### 5.1 Parallel Execution Engine
+
+**Файл:** `src/superclaude/execution/parallel.py`
+**Назначение:** Automatic Parallelization - Автоматическая параллелизация задач
+
+#### Промт из Docstring
+
+```python
+"""
+Parallel Execution Engine - Automatic Parallelization
+
+Analyzes task dependencies and executes independent operations
+concurrently for maximum speed.
+
+Key features:
+- Dependency graph construction
+- Automatic parallel group detection
+- Concurrent execution with ThreadPoolExecutor
+- Result aggregation and error handling
+"""
+```
+
+**Wave → Checkpoint → Wave Pattern:**
+- Wave 1: Execute independent tasks in parallel
+- Checkpoint: Analyze results, identify next batch
+- Wave 2: Execute next independent batch
+- Expected: 3.5x faster than sequential
+
+---
+
+### 5.2 Reflection Engine
+
+**Файл:** `src/superclaude/execution/reflection.py`
+**Назначение:** 3-Stage Pre-Execution Confidence Check
+
+#### Промт из Docstring
+
+```python
+"""
+Reflection Engine - 3-Stage Pre-Execution Confidence Check
+
+Implements the "Triple Reflection" pattern:
+1. Requirement clarity analysis
+2. Past mistake pattern detection
+3. Context sufficiency validation
+
+Only proceeds with execution if confidence >70%.
+"""
+```
+
+**Three Reflection Stages:**
+
+1. **Requirement Clarity** - Analyzes if task description is specific enough
+   - Checks for specific action verbs (create, fix, add, update, delete, refactor, implement)
+   - Looks for technical terms and concrete targets
+   - Penalizes vague verbs (improve, optimize, enhance)
+
+2. **Past Mistake Check** - Searches for similar past mistakes
+   - Loads reflexion memory from `docs/memory/reflexion.json`
+   - Searches for similar mistakes
+   - Warns if detected
+
+3. **Context Readiness** - Validates sufficient context is loaded
+   - Checks for essential context elements (project_index, current_branch, git_status)
+   - Validates project index exists and is fresh (<7 days)
+   - Returns confidence ≥70% required to proceed
+
+---
+
+### 5.3 Self-Correction Engine
+
+**Файл:** `src/superclaude/execution/self_correction.py`
+**Назначение:** Learn from Mistakes - Обучение на ошибках с предотвращением повторений
+
+#### Промт из Docstring
+
+```python
+"""
+Self-Correction Engine - Learn from Mistakes
+
+Detects failures, analyzes root causes, and prevents recurrence
+through Reflexion-based learning.
+
+Key features:
+- Automatic failure detection
+- Root cause analysis
+- Pattern recognition across failures
+- Prevention rule generation
+- Persistent learning memory
+"""
+```
+
+**Failure Categorization:**
+- **Validation**: invalid, missing, required, must
+- **Dependency**: not found, missing, import, module
+- **Logic**: assertion, expected, actual
+- **Assumption**: assume, should, expected
+- **Type**: type-related errors
+- **Unknown**: fallback category
+
+**Prevention Rules Generated:**
+- "ALWAYS validate inputs before processing"
+- "ALWAYS check dependencies exist before importing"
+- "ALWAYS verify assumptions with assertions"
+- "NEVER assume - always verify with checks"
+- "ALWAYS use type hints and runtime type checking"
+
+---
+
+## 6. Pytest Plugin
+
+**Файл:** `src/superclaude/pytest_plugin.py`
+**Назначение:** Auto-loaded pytest plugin providing PM Agent capabilities
+
+### Custom Markers
+
+```python
+@pytest.mark.confidence_check  # Pre-execution confidence assessment (min 70%)
+@pytest.mark.self_check        # Post-implementation validation with evidence
+@pytest.mark.reflexion         # Error learning and prevention pattern
+@pytest.mark.complexity(level) # Set test complexity (simple, medium, complex)
+```
+
+### Fixtures Provided
+
+1. `confidence_checker()` - Pre-execution confidence checking
+2. `self_check_protocol()` - Post-implementation self-check
+3. `reflexion_pattern()` - Reflexion error learning
+4. `token_budget(request)` - Token budget management
+   - simple: 200 tokens
+   - medium: 1,000 tokens
+   - complex: 2,500 tokens
+5. `pm_context(tmp_path)` - PM Agent context for testing
+
+### Auto-Marker Rules
+
+```python
+# Automatic marker assignment by directory/filename
+Tests in /unit/ → @pytest.mark.unit
+Tests in /integration/ → @pytest.mark.integration
+Tests with "hallucination" in path → @pytest.mark.hallucination
+Tests with "performance" or "benchmark" → @pytest.mark.performance
+```
+
+### Hooks
+
+1. `pytest_runtest_setup()` - Pre-test hook for confidence checking
+2. `pytest_runtest_makereport()` - Post-test hook for reflexion learning
+3. `pytest_collection_modifyitems()` - Auto-add markers by directory/filename
+
+---
+
+## Summary
+
+**Total Prompts Documented:** 15+ prompt sources
+
+**Categories:**
+1. **Agent Definitions** (3): Deep Research, Repository Index, Self Review
+2. **Commands** (4): SC Agent, Index-Repo, Research, Recommend
+3. **Skills** (1): Confidence Check
+4. **PM Agent Modules** (3): Confidence Checker, Self-Check Protocol, Reflexion Pattern
+5. **Execution Modules** (3): Parallel Execution, Reflection Engine, Self-Correction
+6. **Pytest Plugin** (1): Auto-loaded plugin with fixtures and markers
+
+**Key Patterns:**
+- **Confidence-First**: ≥90% confidence before implementation
+- **Evidence-Based**: No speculation, show actual results
+- **Parallel-First**: 3-5x speedup with Wave → Checkpoint → Wave
+- **Reflexion Learning**: <10% error recurrence, >90% solution reuse
+- **Token Efficiency**: 25-250x ROI on confidence checks
+
+**ROI Metrics:**
+- Confidence Check: Spend 100-200 tokens, save 5,000-50,000 tokens
+- Repository Index: 94% reduction (58K → 3K tokens)
+- Reflexion Cache Hit: 0 tokens (instant solution)
+- Parallel Execution: 3.5x faster than sequential
+
+---
+
+*Документация завершена. Для получения полных промптов обращайтесь к исходным файлам.*
+
