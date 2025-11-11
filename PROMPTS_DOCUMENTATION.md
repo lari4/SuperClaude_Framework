@@ -1026,3 +1026,240 @@ Bad:  Execute search 1 → Wait → Execute search 2 → Wait
 
 ---
 
+## 3. Skills
+
+Skills (Навыки) - это переиспользуемые компоненты, которые предоставляют специализированные возможности для анализа и валидации. Skills интегрируются как в Agent, так и в pytest тесты.
+
+### 3.1 Confidence Check Skill
+
+**Файл:** `plugins/superclaude/skills/confidence-check/SKILL.md`
+**Также:** `.claude/skills/confidence-check/SKILL.md`
+**Название:** `Confidence Check`
+**Описание:** Pre-implementation confidence assessment (≥90% required)
+
+#### Назначение
+
+Предотвращает выполнение в неправильном направлении путем оценки уверенности **ДО** начала имплементации.
+
+**Требование:** ≥90% confidence для продолжения имплементации
+
+**Результаты тестирования** (2025-10-21):
+- Precision: 1.000 (нет false positives)
+- Recall: 1.000 (нет false negatives)
+- 8/8 тестовых кейсов пройдено
+
+#### Когда использовать
+
+Использовать этот skill ДО имплементации любой задачи для обеспечения:
+- Отсутствия дублирующих имплементаций
+- Проверки соответствия архитектуре
+- Просмотра официальной документации
+- Нахождения рабочих OSS имплементаций
+- Правильной идентификации root cause
+
+#### Confidence Assessment Criteria (Критерии оценки уверенности)
+
+Расчет confidence score (0.0 - 1.0) на основе 5 проверок:
+
+**1. No Duplicate Implementations? (25%)**
+- Поиск в кодовой базе существующего функционала
+- Использование Grep для поиска похожих функций
+- Использование Glob для нахождения связанных модулей
+- ✅ Pass если дубликаты не найдены
+- ❌ Fail если похожая имплементация существует
+
+**2. Architecture Compliance? (25%)**
+- Проверка соответствия tech stack
+- Чтение `CLAUDE.md`, `PLANNING.md`
+- Подтверждение использования существующих паттернов
+- Избегание переизобретения существующих решений
+- ✅ Pass если использует существующий tech stack (Supabase, UV, pytest)
+- ❌ Fail если вводит новые зависимости без необходимости
+
+**3. Official Documentation Verified? (20%)**
+- Просмотр официальной документации перед имплементацией
+- Использование Context7 MCP для официальных docs
+- Использование WebFetch для documentation URLs
+- Верификация API compatibility
+- ✅ Pass если официальная документация просмотрена
+- ❌ Fail если полагается на предположения
+
+**4. Working OSS Implementations Referenced? (15%)**
+- Нахождение проверенных имплементаций
+- Использование Tavily MCP или WebSearch
+- Поиск примеров на GitHub
+- Верификация рабочих code samples
+- ✅ Pass если OSS reference найден
+- ❌ Fail если нет рабочих примеров
+
+**5. Root Cause Identified? (15%)**
+- Понимание актуальной проблемы
+- Анализ сообщений об ошибках
+- Проверка logs и stack traces
+- Идентификация underlying issue
+- ✅ Pass если root cause ясен
+- ❌ Fail если симптомы неясны
+
+#### Confidence Score Calculation (Расчет оценки уверенности)
+
+```
+Total = Check1 (25%) + Check2 (25%) + Check3 (20%) + Check4 (15%) + Check5 (15%)
+
+If Total >= 0.90:  ✅ Proceed with implementation (Продолжить имплементацию)
+If Total >= 0.70:  ⚠️  Present alternatives, ask questions (Представить альтернативы, задать вопросы)
+If Total < 0.70:   ❌ STOP - Request more context (СТОП - Запросить больше контекста)
+```
+
+#### Output Format (Формат вывода)
+
+```
+📋 Confidence Checks:
+   ✅ No duplicate implementations found
+   ✅ Uses existing tech stack
+   ✅ Official documentation verified
+   ✅ Working OSS implementation found
+   ✅ Root cause identified
+
+📊 Confidence: 1.00 (100%)
+✅ High confidence - Proceeding to implementation
+```
+
+#### ROI (Окупаемость инвестиций)
+
+**Экономия токенов:** Потратить 100-200 токенов на confidence check, чтобы сэкономить 5,000-50,000 токенов на работе в неправильном направлении.
+
+**Success Rate:** 100% precision и recall в production тестировании.
+
+**Соотношение:** 25-250x token savings (экономия токенов)
+
+#### Полный промт
+
+```markdown
+---
+name: Confidence Check
+description: Pre-implementation confidence assessment (≥90% required). Use before starting any implementation to verify readiness with duplicate check, architecture compliance, official docs verification, OSS references, and root cause identification.
+---
+
+# Confidence Check Skill
+
+## Purpose
+
+Prevents wrong-direction execution by assessing confidence **BEFORE** starting implementation.
+
+**Requirement**: ≥90% confidence to proceed with implementation.
+
+**Test Results** (2025-10-21):
+- Precision: 1.000 (no false positives)
+- Recall: 1.000 (no false negatives)
+- 8/8 test cases passed
+
+## When to Use
+
+Use this skill BEFORE implementing any task to ensure:
+- No duplicate implementations exist
+- Architecture compliance verified
+- Official documentation reviewed
+- Working OSS implementations found
+- Root cause properly identified
+
+## Confidence Assessment Criteria
+
+Calculate confidence score (0.0 - 1.0) based on 5 checks:
+
+### 1. No Duplicate Implementations? (25%)
+
+**Check**: Search codebase for existing functionality
+
+```bash
+# Use Grep to search for similar functions
+# Use Glob to find related modules
+```
+
+✅ Pass if no duplicates found
+❌ Fail if similar implementation exists
+
+### 2. Architecture Compliance? (25%)
+
+**Check**: Verify tech stack alignment
+
+- Read `CLAUDE.md`, `PLANNING.md`
+- Confirm existing patterns used
+- Avoid reinventing existing solutions
+
+✅ Pass if uses existing tech stack (e.g., Supabase, UV, pytest)
+❌ Fail if introduces new dependencies unnecessarily
+
+### 3. Official Documentation Verified? (20%)
+
+**Check**: Review official docs before implementation
+
+- Use Context7 MCP for official docs
+- Use WebFetch for documentation URLs
+- Verify API compatibility
+
+✅ Pass if official docs reviewed
+❌ Fail if relying on assumptions
+
+### 4. Working OSS Implementations Referenced? (15%)
+
+**Check**: Find proven implementations
+
+- Use Tavily MCP or WebSearch
+- Search GitHub for examples
+- Verify working code samples
+
+✅ Pass if OSS reference found
+❌ Fail if no working examples
+
+### 5. Root Cause Identified? (15%)
+
+**Check**: Understand the actual problem
+
+- Analyze error messages
+- Check logs and stack traces
+- Identify underlying issue
+
+✅ Pass if root cause clear
+❌ Fail if symptoms unclear
+
+## Confidence Score Calculation
+
+```
+Total = Check1 (25%) + Check2 (25%) + Check3 (20%) + Check4 (15%) + Check5 (15%)
+
+If Total >= 0.90:  ✅ Proceed with implementation
+If Total >= 0.70:  ⚠️  Present alternatives, ask questions
+If Total < 0.70:   ❌ STOP - Request more context
+```
+
+## Output Format
+
+```
+📋 Confidence Checks:
+   ✅ No duplicate implementations found
+   ✅ Uses existing tech stack
+   ✅ Official documentation verified
+   ✅ Working OSS implementation found
+   ✅ Root cause identified
+
+📊 Confidence: 1.00 (100%)
+✅ High confidence - Proceeding to implementation
+```
+
+## Implementation Details
+
+The TypeScript implementation is available in `confidence.ts` for reference, containing:
+
+- `confidenceCheck(context)` - Main assessment function
+- Detailed check implementations
+- Context interface definitions
+
+## ROI
+
+**Token Savings**: Spend 100-200 tokens on confidence check to save 5,000-50,000 tokens on wrong-direction work.
+
+**Success Rate**: 100% precision and recall in production testing.
+```
+
+---
+
