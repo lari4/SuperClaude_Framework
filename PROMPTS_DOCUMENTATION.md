@@ -1263,3 +1263,332 @@ The TypeScript implementation is available in `confidence.ts` for reference, con
 
 ---
 
+## 4. PM Agent Modules
+
+PM Agent Modules - это Python модули, которые реализуют core паттерны менеджера проектов: confidence checking, self-check protocol, и reflexion learning. Промпты и инструкции для AI содержатся в docstrings модулей.
+
+### 4.1 Confidence Checker Module
+
+**Файл:** `src/superclaude/pm_agent/confidence.py`
+**Класс:** `ConfidenceChecker`
+**Назначение:** Pre-implementation Confidence Check - Предотвращение выполнения в неправильном направлении
+
+#### Промт из Module Docstring
+
+```python
+"""
+Pre-implementation Confidence Check
+
+Prevents wrong-direction execution by assessing confidence BEFORE starting.
+
+Token Budget: 100-200 tokens
+ROI: 25-250x token savings when stopping wrong direction
+
+Confidence Levels:
+    - High (≥90%): Root cause identified, solution verified, no duplication, architecture-compliant
+    - Medium (70-89%): Multiple approaches possible, trade-offs require consideration
+    - Low (<70%): Investigation incomplete, unclear root cause, missing official docs
+
+Required Checks:
+    1. No duplicate implementations (check existing code first)
+    2. Architecture compliance (use existing tech stack, e.g., Supabase not custom API)
+    3. Official documentation verified
+    4. Working OSS implementations referenced
+    5. Root cause identified with high certainty
+"""
+```
+
+#### Ключевые инструкции для AI
+
+**Использование:**
+```python
+checker = ConfidenceChecker()
+confidence = checker.assess(context)
+
+if confidence >= 0.9:
+    # High confidence - proceed immediately
+elif confidence >= 0.7:
+    # Medium confidence - present options to user
+else:
+    # Low confidence - STOP and request clarification
+```
+
+**Investigation Phase Checks (5 проверок):**
+
+1. **No duplicate implementations? (25%)**
+   - Before implementing, verify no existing similar functions/modules (Glob/Grep)
+   - No helper functions that solve the same problem
+   - No libraries that provide this functionality
+
+2. **Architecture compliance? (25%)**
+   - Supabase project → Use Supabase APIs (not custom API)
+   - Next.js project → Use Next.js patterns (not custom routing)
+   - Turborepo → Use workspace patterns (not manual scripts)
+
+3. **Official documentation verified? (20%)**
+   - Use Context7 MCP for official docs
+   - Use WebFetch for documentation URLs
+   - Verify API compatibility
+
+4. **Working OSS implementations referenced? (15%)**
+   - Search GitHub for similar implementations
+   - Read popular OSS projects solving same problem
+   - Verify approach matches community patterns
+
+5. **Root cause identified? (15%)**
+   - Problem source pinpointed (not guessing)
+   - Solution addresses root cause (not symptoms)
+   - Fix verified against official docs/OSS patterns
+
+**Recommended Actions:**
+```python
+def get_recommendation(self, confidence: float) -> str:
+    if confidence >= 0.9:
+        return "✅ High confidence (≥90%) - Proceed with implementation"
+    elif confidence >= 0.7:
+        return "⚠️ Medium confidence (70-89%) - Continue investigation, DO NOT implement yet"
+    else:
+        return "❌ Low confidence (<70%) - STOP and continue investigation loop"
+```
+
+---
+
+### 4.2 Self-Check Protocol Module
+
+**Файл:** `src/superclaude/pm_agent/self_check.py`
+**Класс:** `SelfCheckProtocol`
+**Назначение:** Post-implementation Self-Check Protocol - Предотвращение галлюцинаций через валидацию на основе доказательств
+
+#### Промт из Module Docstring
+
+```python
+"""
+Post-implementation Self-Check Protocol
+
+Hallucination prevention through evidence-based validation.
+
+Token Budget: 200-2,500 tokens (complexity-dependent)
+Detection Rate: 94% (Reflexion benchmark)
+
+The Four Questions:
+1. Are all tests passing?
+2. Are all requirements met?
+3. No assumptions without verification?
+4. Is there evidence?
+"""
+```
+
+#### The Four Mandatory Questions (Четыре обязательных вопроса)
+
+**Question 1: Are all tests passing?**
+```
+→ Run tests → Show ACTUAL results
+→ IF any fail: NOT complete
+```
+
+**Question 2: Are all requirements met?**
+```
+→ Compare implementation vs requirements
+→ List: ✅ Done, ❌ Missing
+```
+
+**Question 3: No assumptions without verification?**
+```
+→ Review: Assumptions verified?
+→ Check: Official docs consulted?
+```
+
+**Question 4: Is there evidence?**
+```
+→ Test results (actual output)
+→ Code changes (file list)
+→ Validation (lint, typecheck)
+```
+
+#### 7 Red Flags for Hallucination Detection
+
+```python
+HALLUCINATION_RED_FLAGS = [
+    "tests pass",          # without showing output
+    "everything works",    # without evidence
+    "implementation complete",  # with failing tests
+    # 4. Skipping error messages
+    # 5. Ignoring warnings
+    # 6. Hiding failures
+    # 7. "probably works" statements
+]
+```
+
+#### Использование
+
+```python
+protocol = SelfCheckProtocol()
+passed, issues = protocol.validate(implementation)
+
+if passed:
+    print("✅ Implementation complete with evidence")
+else:
+    print("❌ Issues detected:")
+    for issue in issues:
+        print(f"  - {issue}")
+```
+
+#### Required Evidence (Требуемые доказательства)
+
+1. **Test Results** - actual test output (not just claim "tests pass")
+2. **Code Changes** - list of modified files
+3. **Validation** - lint, typecheck, build results
+
+#### Anti-Hallucination Checks
+
+- **Red Flag 1**: Claims tests pass without showing output
+- **Red Flag 2**: Claims completion without evidence
+- **Red Flag 3**: Claims completion despite failing tests
+- **Red Flag 4-6**: Ignored errors/warnings
+- **Red Flag 7**: Uncertainty language ("probably", "maybe", "should work", "might work")
+
+---
+
+### 4.3 Reflexion Pattern Module
+
+**Файл:** `src/superclaude/pm_agent/reflexion.py`
+**Класс:** `ReflexionPattern`
+**Назначение:** Reflexion Error Learning Pattern - Обучение на прошлых ошибках для предотвращения повторений
+
+#### Промт из Module Docstring
+
+```python
+"""
+Reflexion Error Learning Pattern
+
+Learn from past errors to prevent recurrence.
+
+Token Budget:
+    - Cache hit: 0 tokens (known error → instant solution)
+    - Cache miss: 1-2K tokens (new investigation)
+
+Performance:
+    - Error recurrence rate: <10%
+    - Solution reuse rate: >90%
+
+Storage Strategy:
+    - Primary: docs/memory/solutions_learned.jsonl (local file)
+    - Secondary: mindbase (if available, semantic search)
+    - Fallback: grep-based text search
+
+Process:
+    1. Error detected → Check past errors (smart lookup)
+    2. IF similar found → Apply known solution (0 tokens)
+    3. ELSE → Investigate root cause → Document solution
+    4. Store for future reference (dual storage)
+"""
+```
+
+#### Использование
+
+```python
+reflexion = ReflexionPattern()
+
+# When error occurs
+error_info = {
+    "error_type": "AssertionError",
+    "error_message": "Expected 5, got 3",
+    "test_name": "test_calculation",
+}
+
+# Check for known solution
+solution = reflexion.get_solution(error_info)
+
+if solution:
+    print(f"✅ Known error - Solution: {solution}")
+else:
+    # New error - investigate and record
+    reflexion.record_error(error_info)
+```
+
+#### Lookup Strategy (Стратегия поиска)
+
+1. **Try mindbase semantic search** (if available, 500 tokens)
+2. **Fallback to grep-based text search** (0 tokens, local)
+3. **Return None if no match found** (new error)
+
+#### Storage Structure (Структура хранения)
+
+**Primary Storage:** `docs/memory/solutions_learned.jsonl` (append-only log)
+```jsonl
+{"timestamp": "2025-01-10T10:30:00", "error_type": "AssertionError", "solution": "..."}
+{"timestamp": "2025-01-11T14:20:00", "error_type": "TypeError", "root_cause": "..."}
+```
+
+**Secondary Storage:** `docs/mistakes/[feature]-[date].md` (detailed analysis)
+```markdown
+# Mistake Record: test_calculation
+
+**Date**: 2025-01-10
+**Error Type**: AssertionError
+
+---
+
+## ❌ What Happened
+{error_message}
+
+## 🔍 Root Cause
+{root_cause_analysis}
+
+## 🤔 Why Missed
+{why_missed_analysis}
+
+## ✅ Fix Applied
+{solution}
+
+## 🛡️ Prevention Checklist
+{prevention_steps}
+
+## 💡 Lesson Learned
+{lesson}
+```
+
+#### Error Signature Creation (Создание сигнатуры ошибки)
+
+Сигнатура создается из:
+- Error type (тип ошибки)
+- Key parts of error message (ключевые части сообщения, числа заменяются на 'N')
+- Test context (контекст теста)
+
+```python
+def _create_error_signature(error_info):
+    """
+    Combines:
+        - Error type
+        - Key parts of error message (numbers replaced with 'N')
+        - Test context
+
+    Returns: "AssertionError | Expected N, got N | test_calculation"
+    """
+```
+
+#### Signature Matching (Сопоставление сигнатур)
+
+Simple word overlap check with threshold 0.7:
+```python
+def _signatures_match(sig1, sig2, threshold=0.7):
+    """
+    Check if two error signatures match using word overlap.
+
+    overlap_ratio = len(words1 & words2) / len(words1 | words2)
+    return overlap_ratio >= threshold
+    """
+```
+
+#### Performance Metrics
+
+- **Token Efficiency**:
+  - Cache hit: 0 tokens (instant solution)
+  - Cache miss: 1-2K tokens (investigation)
+
+- **Error Prevention**:
+  - Error recurrence rate: <10%
+  - Solution reuse rate: >90%
+
+---
+
