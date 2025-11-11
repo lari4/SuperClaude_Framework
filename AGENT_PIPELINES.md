@@ -708,3 +708,414 @@ ValidationResult = {
 
 ---
 
+## 4. Confidence Check Pipeline
+
+**Файл:** `plugins/superclaude/skills/confidence-check/SKILL.md`, `src/superclaude/pm_agent/confidence.py`
+**Назначение:** Pre-implementation confidence assessment
+**Тип:** Валидационный пайплайн
+**Время выполнения:** 1-3 минуты
+
+### Схема пайплайна
+
+```
+┌──────────────────────────────────────┐
+│     CONFIDENCE CHECK INVOCATION       │
+│  Input: task_context                 │
+│  Prompt: Confidence Check Skill      │
+└──────────────────────────────────────┘
+                 │
+                 ▼
+┌──────────────────────────────────────┐
+│   CHECK 1: No Duplicate              │
+│   Implementations? (25%)             │
+│   - Glob/Grep search codebase        │
+│   - Check for similar functions      │
+│   Output: duplicates_found (bool)    │
+└──────────────────────────────────────┘
+                 │
+                 ▼
+┌──────────────────────────────────────┐
+│   CHECK 2: Architecture              │
+│   Compliance? (25%)                  │
+│   - Read CLAUDE.md, PLANNING.md      │
+│   - Verify tech stack alignment      │
+│   Output: compliant (bool)           │
+└──────────────────────────────────────┘
+                 │
+                 ▼
+┌──────────────────────────────────────┐
+│   CHECK 3: Official Docs             │
+│   Verified? (20%)                    │
+│   - Use Context7 MCP / WebFetch      │
+│   - Review official documentation    │
+│   Output: docs_verified (bool)       │
+└──────────────────────────────────────┘
+                 │
+                 ▼
+┌──────────────────────────────────────┐
+│   CHECK 4: OSS Reference             │
+│   Found? (15%)                       │
+│   - Search GitHub / WebSearch        │
+│   - Find working implementations     │
+│   Output: oss_found (bool)           │
+└──────────────────────────────────────┘
+                 │
+                 ▼
+┌──────────────────────────────────────┐
+│   CHECK 5: Root Cause                │
+│   Identified? (15%)                  │
+│   - Analyze problem source           │
+│   - Verify solution addresses cause  │
+│   Output: root_cause_clear (bool)    │
+└──────────────────────────────────────┘
+                 │
+                 ▼
+┌──────────────────────────────────────┐
+│    CALCULATE CONFIDENCE SCORE        │
+│  score = Sum of passed checks        │
+│  (weighted by percentages)           │
+└──────────────────────────────────────┘
+                 │
+        ┌────────┼────────┐
+        ▼        ▼        ▼
+    >= 0.90  >= 0.70  < 0.70
+        │      < 0.90      │
+        ▼        │         ▼
+    ✅ PROCEED  │     ❌ STOP
+                ▼
+         ⚠️ INVESTIGATE
+```
+
+**Data Flow:**
+- Input: `{task_description, investigation_data}`
+- Output: `{score: 0.0-1.0, checks: [], recommendation: string}`
+
+**Token Budget:** 100-200 tokens
+**ROI:** 25-250x savings (spend 100-200, save 5,000-50,000)
+
+---
+
+## 5. Self-Check & Validation Pipeline
+
+**Файл:** `plugins/superclaude/agents/self-review.md`, `src/superclaude/pm_agent/self_check.py`
+**Назначение:** Post-implementation validation with evidence
+**Тип:** Валидационный пайплайн
+**Время выполнения:** 2-5 минут
+
+### Схема пайплайна
+
+```
+┌────────────────────────────────────────┐
+│     SELF-CHECK INVOCATION              │
+│  Input: implementation details         │
+│  Prompt: Self Review Agent             │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   QUESTION 1: All tests passing?       │
+│   - Run tests                          │
+│   - Show ACTUAL results                │
+│   - IF any fail: NOT complete          │
+│   Output: tests_passed + output        │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   QUESTION 2: Requirements met?        │
+│   - Compare impl vs requirements       │
+│   - List: ✅ Done, ❌ Missing          │
+│   Output: requirements_status          │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   QUESTION 3: Assumptions verified?    │
+│   - Review assumptions                 │
+│   - Check official docs consulted      │
+│   Output: assumptions_validated        │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   QUESTION 4: Evidence provided?       │
+│   - Test results (actual output)       │
+│   - Code changes (file list)           │
+│   - Validation (lint, typecheck)       │
+│   Output: evidence_complete            │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   DETECT HALLUCINATION RED FLAGS       │
+│   7 checks:                            │
+│   1. "Tests pass" without output       │
+│   2. "Everything works" no evidence    │
+│   3. "Complete" with failing tests     │
+│   4-6. Skipping errors/warnings        │
+│   7. Uncertainty language              │
+│   Output: hallucinations_detected[]    │
+└────────────────────────────────────────┘
+                   │
+          ┌────────┴────────┐
+          ▼                 ▼
+    Issues found      No issues
+          │                 │
+          ▼                 ▼
+    Report issues    ✅ COMPLETE
+    + follow-up      Share results
+```
+
+**Data Flow:**
+- Input: `{task_summary, implementation_diff, test_results}`
+- Output: `{passed: bool, issues: string[], residual_risks: string[]}`
+
+**Token Budget:** 200-500 tokens
+**Detection Rate:** 94% (Reflexion benchmark)
+
+---
+
+## 6. Reflexion Learning Pipeline
+
+**Файл:** `src/superclaude/pm_agent/reflexion.py`, `src/superclaude/execution/self_correction.py`
+**Назначение:** Error learning and prevention
+**Тип:** Обучающий пайплайн
+**Время выполнения:** <1 минута (cache hit), 2-5 минут (cache miss)
+
+### Схема пайплайна
+
+```
+┌────────────────────────────────────────┐
+│        ERROR DETECTED                  │
+│  Input: error_info                     │
+│  Prompt: Reflexion Pattern             │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   CREATE ERROR SIGNATURE               │
+│   Combine:                             │
+│   - Error type                         │
+│   - Key message parts (nums → N)       │
+│   - Test context                       │
+│   Output: error_signature (string)     │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   SEARCH FOR KNOWN SOLUTION            │
+│                                        │
+│   ┌─────────────────────────┐         │
+│   │ 1. Try Mindbase         │         │
+│   │    (semantic search)    │         │
+│   │    Token cost: 500      │         │
+│   └─────────────────────────┘         │
+│            │ not found                │
+│            ▼                           │
+│   ┌─────────────────────────┐         │
+│   │ 2. Search local JSONL   │         │
+│   │    (grep-based)         │         │
+│   │    Token cost: 0        │         │
+│   └─────────────────────────┘         │
+│            │                           │
+└────────────┼────────────────────────────┘
+             │
+    ┌────────┴────────┐
+    ▼                 ▼
+  Found           Not found
+    │                 │
+    ▼                 ▼
+┌──────────┐    ┌──────────────┐
+│  APPLY   │    │  INVESTIGATE │
+│  KNOWN   │    │  ROOT CAUSE  │
+│ SOLUTION │    │              │
+│          │    │  1. Analyze  │
+│ Token:   │    │  2. Identify │
+│   0      │    │     category │
+│          │    │  3. Generate │
+│          │    │     prevention│
+│          │    │                │
+│          │    │  Token: 1-2K │
+└──────────┘    └──────────────┘
+    │                 │
+    │                 ▼
+    │           ┌──────────────┐
+    │           │   RECORD     │
+    │           │   SOLUTION   │
+    │           │              │
+    │           │  Store to:   │
+    │           │  1. solutions│
+    │           │     .jsonl   │
+    │           │  2. mistakes/│
+    │           │     .md      │
+    │           └──────────────┘
+    │                 │
+    └─────────┬───────┘
+              ▼
+      ✅ ERROR RESOLVED
+```
+
+**Data Flow:**
+- Input: `{error_type, error_message, test_name, traceback}`
+- Output: `{solution, root_cause, prevention, timestamp}` or null
+
+**Storage:**
+- Primary: `docs/memory/solutions_learned.jsonl`
+- Secondary: `docs/mistakes/[feature]-[date].md`
+
+**Token Budget:**
+- Cache hit: 0 tokens (instant)
+- Cache miss: 1,000-2,000 tokens
+
+**Performance:**
+- Error recurrence: <10%
+- Solution reuse: >90%
+
+---
+
+## 7. Parallel Execution Pipeline
+
+**Файл:** `src/superclaude/execution/parallel.py`
+**Назначение:** Automatic task parallelization
+**Тип:** Оптимизационный пайплайн
+**Время выполнения:** Зависит от задач (ожидаемо 3.5x быстрее sequential)
+
+### Схема пайплайна
+
+```
+┌────────────────────────────────────────┐
+│     PARALLEL EXECUTION REQUEST         │
+│  Input: task_list                      │
+│  Prompt: Parallel Executor             │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   BUILD DEPENDENCY GRAPH               │
+│   - Analyze task dependencies          │
+│   - Create directed acyclic graph      │
+│   - Identify independent tasks         │
+│   Output: dependency_graph             │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   GROUP TASKS BY WAVE                  │
+│   Wave 1: Tasks with no dependencies   │
+│   Wave 2: Tasks depending on Wave 1    │
+│   Wave N: Tasks depending on Wave N-1  │
+│   Output: waves[]                      │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+        ┌──────────────────┐
+        │   FOR EACH WAVE  │
+        └──────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   EXECUTE WAVE TASKS IN PARALLEL       │
+│                                        │
+│   ┌──────────┬──────────┬──────────┐  │
+│   │  Task 1  │  Task 2  │  Task 3  │  │
+│   │  (Thread)│ (Thread) │ (Thread) │  │
+│   └──────────┴──────────┴──────────┘  │
+│                                        │
+│   Execute simultaneously via           │
+│   ThreadPoolExecutor                   │
+│                                        │
+│   Wait for all to complete            │
+│   Output: wave_results                 │
+└────────────────────────────────────────┘
+                   │
+                   ▼
+┌────────────────────────────────────────┐
+│   CHECKPOINT: AGGREGATE RESULTS        │
+│   - Collect all results                │
+│   - Check for errors                   │
+│   - Update completed_tasks set         │
+│   - Prepare next wave inputs           │
+│   Output: aggregated_results           │
+└────────────────────────────────────────┘
+                   │
+          ┌────────┴────────┐
+          ▼                 ▼
+    More waves?         All done
+          │                 │
+          │ Yes             │
+          └─────────────────┤
+                   │        │
+                   ▼        ▼
+              (Loop back)  ✅ COMPLETE
+              to wave      Return all
+              execution    results
+```
+
+**Example - File Operations:**
+```
+Wave 1 (Parallel):
+  - Read file1.py
+  - Read file2.py
+  - Read file3.py
+
+Checkpoint:
+  - Analyze all file contents
+  - Plan edits for each file
+
+Wave 2 (Parallel):
+  - Edit file1.py
+  - Edit file2.py
+  - Edit file3.py
+
+Result: 3.5x faster than sequential (read→edit→read→edit→read→edit)
+```
+
+**Data Flow:**
+- Input: `{tasks: Task[], dependencies: TaskDependency[]}`
+- Output: `{results: Result[], execution_time: number, speedup: number}`
+
+**Token Budget:** Depends on tasks (parallelization itself adds minimal overhead)
+
+**Performance:**
+- **Expected speedup:** 3.5x vs sequential
+- **Overhead:** <5% for dependency analysis
+
+---
+
+## Summary
+
+**Total Pipelines Documented:** 7
+
+1. **Task Execution Pipeline** - Main SC Agent workflow (5 phases)
+2. **Research Pipeline** - Parallel web search (6 phases, Wave→Checkpoint→Wave)
+3. **Repository Indexing Pipeline** - 94% token reduction (4 phases)
+4. **Confidence Check Pipeline** - Pre-implementation validation (5 checks)
+5. **Self-Check & Validation Pipeline** - Post-implementation evidence (4 questions + hallucination detection)
+6. **Reflexion Learning Pipeline** - Error learning (<10% recurrence)
+7. **Parallel Execution Pipeline** - Automatic parallelization (3.5x speedup)
+
+**Key Patterns:**
+
+- **Wave → Checkpoint → Wave:** Research, Parallel Execution
+- **Confidence-First:** Task Execution, Confidence Check (≥90%)
+- **Evidence-Based:** Self-Check, Validation (no speculation)
+- **Learning-Based:** Reflexion, Self-Correction (<10% recurrence)
+- **Parallel-First:** Research (3-5x faster), Parallel Execution (3.5x faster)
+
+**Token Efficiency Summary:**
+
+| Pipeline | Token Cost | ROI/Benefit |
+|---|---|---|
+| Task Execution | 1,650-11,450 | Complete workflow |
+| Research | 1,600-20,000 | Evidence-based findings |
+| Repository Index | 1,600-3,200 (one-time) | 94% reduction per session |
+| Confidence Check | 100-200 | 25-250x savings |
+| Self-Check | 200-500 | 94% detection rate |
+| Reflexion (hit) | 0 | Instant solution |
+| Reflexion (miss) | 1,000-2,000 | <10% recurrence |
+| Parallel Execution | Minimal overhead | 3.5x speedup |
+
+---
+
+*Документация пайплайнов завершена. Все схемы, передачи данных и промпты задокументированы.*
+
