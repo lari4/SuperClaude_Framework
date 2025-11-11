@@ -635,3 +635,394 @@ Creates two files:
 
 ---
 
+### 2.3 SC Research Command
+
+**Файл:** `plugins/superclaude/commands/research.md`
+**Категория:** Research & Analysis
+**Название:** `sc:research`
+**Описание:** Deep Research - Параллельный веб-поиск с синтезом на основе доказательств
+
+#### Назначение
+
+Выполнение адаптивного, параллельного веб-исследования с синтезом на основе доказательств. Используется когда нужна авторитетная внешняя информация для принятия решений.
+
+#### Depth Levels (Уровни глубины)
+
+- **quick**: 1-2 поиска, 2-3 минуты
+- **standard**: 3-5 поисков, 5-7 минут (по умолчанию)
+- **deep**: 5-10 поисков, 10-15 минут
+- **exhaustive**: 10+ поисков, 20+ минут
+
+#### Research Flow (Поток исследования)
+
+**Phase 1: Understand (5-10% усилий)**
+- Парсинг пользовательского запроса
+- Извлечение: основная тема, требуемый уровень детализации, временные ограничения, критерии успеха
+
+**Phase 2: Plan (10-15% усилий)**
+- Создание стратегии поиска
+- Идентификация ключевых концепций
+- Планирование параллельных поисковых запросов
+- Выбор источников (official docs, GitHub, technical blogs)
+- Оценка уровня глубины
+
+**Phase 3: TodoWrite (5% усилий)**
+- Отслеживание исследовательских задач
+
+**Phase 4: Execute (50-60% усилий)**
+- **Wave → Checkpoint → Wave паттерн**
+- **Wave 1:** Параллельные поиски (Tavily MCP, Context7 MCP, WebFetch, WebSearch)
+- **Checkpoint:** Анализ результатов (проверка достоверности, извлечение ключевой информации, идентификация пробелов)
+- **Wave 2:** Дополнительные поиски (заполнение пробелов, верификация противоречивой информации, поиск примеров кода)
+
+**Phase 5: Validate (10-15% усилий)**
+- Проверки качества:
+  - Официальная документация процитирована?
+  - Множественные источники подтверждают находки?
+  - Примеры кода верифицированы?
+  - Confidence score ≥ 0.85?
+
+**Phase 6: Synthesize**
+- Формат вывода:
+  - Research Summary (2-3 предложения)
+  - Key Findings (с цитированием источников)
+  - Sources (Official, GitHub, Blog с URL)
+  - Confidence score
+
+#### MCP Integration
+
+- **Primary**: Tavily (web search + extraction)
+- **Secondary**: Context7 (official docs), Sequential (reasoning), Playwright (JS content)
+
+#### Parallel Execution
+
+**КРИТИЧЕСКИ ВАЖНО:** ВСЕГДА выполнять поиски параллельно (множественные tool calls в одном сообщении)
+
+- ✅ **Правильно**: [Tavily search 1] + [Context7 lookup] + [WebFetch URL]
+- ❌ **Неправильно**: Execute search 1 → Wait → Execute search 2 → Wait
+
+**Производительность:** 3-5x быстрее чем последовательное выполнение
+
+#### Полный промт
+
+```markdown
+---
+name: sc:research
+description: Deep Research - Parallel web search with evidence-based synthesis
+---
+
+# Deep Research Agent
+
+🔍 **Deep Research activated**
+
+## Research Protocol
+
+Execute adaptive, parallel-first web research with evidence-based synthesis.
+
+### Depth Levels
+
+- **quick**: 1-2 searches, 2-3 minutes
+- **standard**: 3-5 searches, 5-7 minutes (default)
+- **deep**: 5-10 searches, 10-15 minutes
+- **exhaustive**: 10+ searches, 20+ minutes
+
+### Research Flow
+
+**Phase 1: Understand (5-10% effort)**
+
+Parse user query and extract:
+- Primary topic
+- Required detail level
+- Time constraints
+- Success criteria
+
+**Phase 2: Plan (10-15% effort)**
+
+Create search strategy:
+1. Identify key concepts
+2. Plan parallel search queries
+3. Select sources (official docs, GitHub, technical blogs)
+4. Estimate depth level
+
+**Phase 3: TodoWrite (5% effort)**
+
+Track research tasks:
+- [ ] Understanding phase
+- [ ] Search queries planned
+- [ ] Parallel searches executed
+- [ ] Results synthesized
+- [ ] Validation complete
+
+**Phase 4: Execute (50-60% effort)**
+
+**Wave → Checkpoint → Wave pattern**:
+
+**Wave 1: Parallel Searches**
+Execute multiple searches simultaneously:
+- Use Tavily MCP for web search
+- Use Context7 MCP for official documentation
+- Use WebFetch for specific URLs
+- Use WebSearch as fallback
+
+**Checkpoint: Analyze Results**
+- Verify source credibility
+- Extract key information
+- Identify information gaps
+
+**Wave 2: Follow-up Searches**
+- Fill identified gaps
+- Verify conflicting information
+- Find code examples
+
+**Phase 5: Validate (10-15% effort)**
+
+Quality checks:
+- Official documentation cited?
+- Multiple sources confirm findings?
+- Code examples verified?
+- Confidence score ≥ 0.85?
+
+**Phase 6: Synthesize**
+
+Output format:
+```
+## Research Summary
+
+{2-3 sentence overview}
+
+## Key Findings
+
+1. {Finding with source citation}
+2. {Finding with source citation}
+3. {Finding with source citation}
+
+## Sources
+
+- 📚 Official: {url}
+- 💻 GitHub: {url}
+- 📝 Blog: {url}
+
+## Confidence: {score}/1.0
+```
+
+---
+
+## MCP Integration
+
+**Primary**: Tavily (web search + extraction)
+**Secondary**: Context7 (official docs), Sequential (reasoning), Playwright (JS content)
+
+---
+
+## Parallel Execution
+
+**ALWAYS execute searches in parallel** (multiple tool calls in one message):
+
+```
+Good: [Tavily search 1] + [Context7 lookup] + [WebFetch URL]
+Bad:  Execute search 1 → Wait → Execute search 2 → Wait
+```
+
+**Performance**: 3-5x faster than sequential
+
+---
+
+**Deep Research is now active.** Provide your research query to begin.
+```
+
+---
+
+### 2.4 SC Recommend Command
+
+**Файл:** `plugins/superclaude/commands/recommend.md`
+**Категория:** Utility & Intelligence
+**Название:** `sc:recommend`
+**Описание:** Ultra-intelligent command recommendation engine - рекомендует наиболее подходящие SuperClaude команды для любого пользовательского ввода
+
+#### Назначение
+
+Ультра-интеллектуальный движок рекомендаций команд. Анализирует запрос пользователя и рекомендует оптимальный набор SuperClaude команд с учетом контекста проекта, уровня экспертизы, языка и других факторов.
+
+#### Multi-language Support (Мультиязычная поддержка)
+
+**Поддерживаемые языки:** Turkish, English
+
+**Алгоритм определения языка:**
+- Детекция Turkish chars: `ç, ğ, ı, ö, ş, ü`
+- Детекция English common words: `the, and, is, are, was, were, will, would, could, should`
+- Default: English
+
+#### Ключевые компоненты
+
+**1. Keyword Extraction and Persona Matching**
+
+Извлечение ключевых слов и сопоставление с персонами на основе паттернов:
+- Machine Learning → `ml_category` + `--persona-analyzer`
+- Web Development → `web_category` + `--persona-frontend`
+- Debugging → `debug_category` + `--persona-analyzer`
+- Performance → `performance_category` + `--persona-performance`
+- Security → `security_category` + `--persona-security`
+- Development → `create_category` + `--persona-frontend|backend`
+- Learning → `learning_category` + `--persona-mentor`
+
+**2. SuperClaude Command Map**
+
+Маппинг категорий на команды:
+- **ml_category**: `/sc:analyze --seq --c7`, `/sc:design --seq --ultrathink`
+- **web_category**: `/sc:build --feature --magic`, `/sc:design --api --seq`
+- **api_category**: `/sc:design --api --ddd --seq`, `/sc:build --feature --tdd`
+- **debug_category**: `/sc:troubleshoot --investigate --seq`, `/sc:analyze --code --seq`
+- **performance_category**: `/sc:analyze --performance --pup --profile`, `/sc:troubleshoot --seq`
+- **security_category**: `/sc:scan --security --owasp --deps`, `/sc:analyze --security --seq`
+- **create_category**: `/sc:build --feature --tdd`, `/sc:design --seq --ultrathink`
+- **test_category**: `/sc:test --coverage --e2e --pup`, `/sc:scan --validate`
+- **improve_category**: `/sc:improve --quality --iterate`, `/sc:cleanup --code --all`
+- **learning_category**: `/sc:document --user --examples`, `/sc:analyze --code --c7`
+
+**3. Expertise Level Detection**
+
+Определение уровня экспертизы и кастомизация рекомендаций:
+
+- **Beginner**: детальные step-by-step объяснения, команды с `--tutorial --examples --step-by-step`
+- **Intermediate**: сбалансированный технический стиль, команды с `--guided --examples`
+- **Expert**: быстрый технический стиль, команды с `--advanced --no-explanations`
+
+**4. Time and Budget Estimation System**
+
+Интеллектуальная система оценки времени и бюджета:
+
+- **Факторы сложности**:
+  - Simple component: 1-3 days
+  - Feature development: 1-2 weeks
+  - Microservice: 2-4 weeks
+  - Full application: 1-3 months
+  - Enterprise system: 3-6 months
+
+- **Experience multiplier**:
+  - Beginner: 2.0x
+  - Intermediate: 1.5x
+  - Expert: 1.0x
+  - Senior: 0.8x
+
+- **Scope factors**:
+  - Small: 1.0x
+  - Medium: 1.5x
+  - Large: 2.5x
+  - Enterprise: 4.0x
+
+**5. Smart Flag Recommendation System**
+
+Контекстно-зависимые рекомендации флагов:
+
+- **Project size based**:
+  - Small: `--quick --simple --no-validation`
+  - Medium: `--plan --validate --profile`
+  - Large: `--plan --validate --seq --ultrathink`
+
+- **Security requirements**:
+  - Basic: `--basic-security`
+  - Standard: `--security --validate`
+  - Enterprise: `--security --owasp --strict --audit`
+
+- **Performance requirements**:
+  - Low traffic: `--basic-optimization`
+  - Medium traffic: `--optimize --profile`
+  - High traffic: `--optimize --profile --monitoring --benchmark`
+
+**6. Alternative Recommendation Engine**
+
+Предоставление множественных вариантов решений:
+- Primary recommendation (наиболее подходящий вариант)
+- Alternatives (2-3 разных подхода)
+- Comparison matrix (анализ преимуществ/недостатков)
+- Community preference (популярность)
+
+**7. Real-Time Streaming Mode**
+
+Непрерывная система рекомендаций на протяжении проекта:
+- Phase tracking (Analysis, Implementation, Testing, Deployment)
+- Next phase trigger (automatic phase progression)
+- Continuous recommendations
+
+**8. Community Patterns**
+
+Рекомендации на основе данных успешных проектов:
+- Successful workflows (с показателями success rate)
+- Popular command combinations (частота использования)
+- User preferences (предпочтения пользователей по технологиям и подходам)
+
+#### Available Options (Доступные опции)
+
+```bash
+/sc:recommend [query] --options [flags]
+
+--estimate              # Включает оценку времени и бюджета
+--alternatives          # Предоставляет множественные варианты решений
+--stream                # Режим непрерывного отслеживания проекта
+--community             # Включает данные сообщества
+--language [tr|en|auto] # Настройка языка
+--expertise [beginner|intermediate|expert] # Настройка уровня
+```
+
+#### Response Format (Формат ответа)
+
+**Analysis Section:**
+- 🎯 Project analysis
+- 🌍 Language detection
+- 📊 Level determination
+- 🎭 Persona recommendation
+- 📁 Project context
+
+**Recommendations Section:**
+- ✅ Main recommendations (3 commands)
+- 💡 Additional recommendations (optional)
+- 🔧 Smart flag recommendations
+- 🚀 Quick start options
+
+**Enhanced Section (with flags):**
+- ⏱️ Time/budget estimation (with `--estimate`)
+- 🔧 Alternative options (with `--alternatives`)
+- 👥 Community data (with `--community`)
+- 🔄 Continuous flow (with `--stream`)
+
+#### Примеры использования
+
+```bash
+# Базовая рекомендация
+/sc:recommend "I want to build ML algorithm"
+
+# С оценкой времени
+/sc:recommend "new React project" --estimate --alternatives
+
+# Streaming mode для проекта
+/sc:recommend --stream "I'm developing my e-commerce site"
+
+# Для начинающих
+/sc:recommend "I want to learn React" --expertise beginner
+
+# С данными сообщества
+/sc:recommend "blog site" --community
+```
+
+#### Полный промт
+
+> **Примечание:** Полный промт для sc:recommend очень большой (1000+ строк) и содержит детальные примеры для каждой категории, все маппинги команд, примеры для Turkish и English языков, и comprehensive integration.
+>
+> Полный файл доступен по пути: `plugins/superclaude/commands/recommend.md`
+>
+> Основные секции полного промта:
+> 1. Multi-language Support (детальная языковая детекция и трансляция)
+> 2. SuperClaude Integrated Recommendation Engine (все 10 категорий команд)
+> 3. Expertise Level Detection (3 уровня с кастомизацией)
+> 4. Real Examples (10+ детальных примеров для разных сценариев)
+> 5. Project Context Detection System (детекция типа проекта по файловой системе)
+> 6. Real-Time Streaming Mode (непрерывные рекомендации)
+> 7. Alternative Recommendation Engine (сравнительные таблицы)
+> 8. Time and Budget Estimation System (детальные оценки для разных типов проектов)
+> 9. Smart Flag Recommendation System (контекстные флаги)
+> 10. Community Patterns (данные успешных проектов)
+
+Из-за размера полного промта (1006 строк), для детального изучения рекомендуется обратиться к исходному файлу.
+
+---
+
