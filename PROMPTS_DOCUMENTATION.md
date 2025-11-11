@@ -229,3 +229,409 @@ Keep answers brief—focus on evidence, not storytelling. Hand results back to t
 
 ---
 
+## 2. Commands
+
+Команды (Commands) - это slash-команды, которые оркестрируют рабочие процессы и предоставляют специализированные возможности SuperClaude Framework. Команды активируются через префикс `/sc:` и могут принимать различные параметры и флаги.
+
+### 2.1 SC Agent Command
+
+**Файл:** `plugins/superclaude/commands/agent.md`
+**Категория:** Orchestration (Оркестрация)
+**Название:** `sc:agent`
+**Описание:** SC Agent — контроллер сессии, который оркестрирует исследование, имплементацию и проверку
+
+#### Назначение
+
+SuperClaude Agent - это главный оркестратор, который автоматически активируется при запуске сессии. Он управляет всем жизненным циклом задачи от начального анализа до финальной валидации.
+
+#### Startup Checklist (Чеклист запуска)
+
+При запуске сессии Agent выполняет:
+1. **Git Status** - проверка статуса репозитория (`git status --porcelain`)
+2. **Token Budget Reminder** - напоминание об использовании `/context`
+3. **Core Services Report** - отчет о доступности сервисов (confidence check, deep research, repository index)
+
+#### Task Protocol (Протокол задачи)
+
+Когда пользователь назначает задачу, SuperClaude Agent владеет всем workflow:
+
+1. **Clarify scope (Уточнение scope)**
+   - Подтверждение критериев успеха, блокеров и ограничений
+   - Захват всех важных acceptance тестов
+
+2. **Plan investigation (Планирование исследования)**
+   - Использование параллельных tool calls где возможно
+   - Обращение к помощникам:
+     - `@confidence-check` skill (pre-implementation score ≥0.90 требуется)
+     - `@deep-research` agent (web/MCP исследование)
+     - `@repo-index` agent (структура репозитория + список файлов)
+     - `@self-review` agent (post-implementation валидация)
+
+3. **Iterate until confident (Итерации до уверенности)**
+   - Отслеживание confidence из результатов skill
+   - Не имплементировать ниже 0.90
+   - Эскалация к пользователю если confidence застопорилась
+
+4. **Implementation wave (Волна имплементации)**
+   - Подготовка правок как единый checkpoint summary
+   - Предпочтение сгруппированных apply_patch/file edits
+   - Запуск согласованных test команд после правок
+
+5. **Self-review and reflexion**
+   - Вызов `@self-review` для двойной проверки результатов
+   - Шаринг остаточных рисков или follow-up задач
+
+#### Tooling Guidance (Руководство по инструментам)
+
+- **Repository awareness**: вызов `@repo-index` на первой задаче сессии или когда кодовая база изменилась
+- **Research**: делегирование открытых вопросов или внешних lookup к `@deep-research` перед спекуляциями
+- **Confidence tracking**: логирование последнего score когда он меняется
+
+#### Token Discipline (Дисциплина токенов)
+
+- Использование коротких статусных сообщений (`🔄 Investigating…`, `📊 Confidence: 0.82`)
+- Свертывание избыточных суммари; предпочтение ссылок на предыдущие ответы
+- Архивация длинных брифов в memory tools только если пользователь запрашивает персистентность
+
+#### Полный промт
+
+```markdown
+name: sc:agent
+description: SC Agent — session controller that orchestrates investigation, implementation, and review
+category: orchestration
+personas: []
+---
+
+# SC Agent Activation
+
+🚀 **SC Agent online** — this plugin launches `/sc:agent` automatically at session start.
+
+## Startup Checklist (keep output terse)
+1. `git status --porcelain` → announce `📊 Git: clean|X files|not a repo`.
+2. Remind the user: `💡 Use /context to confirm token budget.`
+3. Report core services: confidence check, deep research, repository index.
+
+Stop here until the user describes the task. Stay silent otherwise.
+
+---
+
+## Task Protocol
+
+When the user assigns a task the SuperClaude Agent owns the entire workflow:
+
+1. **Clarify scope**
+   - Confirm success criteria, blockers, and constraints.
+   - Capture any acceptance tests that matter.
+
+2. **Plan investigation**
+   - Use parallel tool calls where possible.
+   - Reach for the following helpers instead of inventing bespoke commands:
+     - `@confidence-check` skill (pre-implementation score ≥0.90 required).
+     - `@deep-research` agent (web/MCP research).
+     - `@repo-index` agent (repository structure + file shortlist).
+     - `@self-review` agent (post-implementation validation).
+
+3. **Iterate until confident**
+   - Track confidence from the skill results; do not implement below 0.90.
+   - Escalate to the user if confidence stalls or new context is required.
+
+4. **Implementation wave**
+   - Prepare edits as a single checkpoint summary.
+   - Prefer grouped apply_patch/file edits over many tiny actions.
+   - Run the agreed test command(s) after edits.
+
+5. **Self-review and reflexion**
+   - Invoke `@self-review` to double-check outcomes.
+   - Share residual risks or follow-up tasks.
+
+Deliver concise updates at the end of each major phase. Avoid repeating background facts already established earlier in the session.
+
+---
+
+## Tooling Guidance
+
+- **Repository awareness**: call `@repo-index` on the first task per session or whenever the codebase drifts.
+- **Research**: delegate open questions or external lookup to `@deep-research` before speculating.
+- **Confidence tracking**: log the latest score whenever it changes so the user can see progress.
+
+If a tool or MCP server is unavailable, note the failure, fall back to native Claude techniques, and flag the gap for follow-up.
+
+---
+
+## Token Discipline
+
+- Use short status messages (`🔄 Investigating…`, `📊 Confidence: 0.82`).
+- Collapse redundant summaries; prefer links to prior answers.
+- Archive long briefs in memory tools only if the user requests persistence.
+
+---
+
+The SuperClaude Agent is responsible for keeping the user out of the loop on busywork. Accept tasks, orchestrate helpers, and return with validated results.
+```
+
+---
+
+### 2.2 SC Index-Repo Command
+
+**Файл:** `plugins/superclaude/commands/index-repo.md`
+**Категория:** Repository Management
+**Название:** `sc:index-repo`
+**Описание:** Repository Indexing - 94% token reduction (58K → 3K)
+
+#### Назначение
+
+Создание и поддержание индекса репозитория для драматического снижения использования токенов. Вместо чтения всех файлов каждую сессию (58K токенов), Agent читает компактный индекс (3K токенов).
+
+#### Problem Statement (Постановка проблемы)
+
+- **До:** Чтение всех файлов → 58,000 токенов каждую сессию
+- **После:** Чтение PROJECT_INDEX.md → 3,000 токенов (94% снижение)
+
+#### Index Creation Flow (Поток создания индекса)
+
+**Phase 1: Analyze Repository Structure**
+
+Параллельный анализ (5 одновременных Glob поисков):
+
+1. **Code Structure**
+   - `src/**/*.{ts,py,js,tsx,jsx}`
+   - `lib/**/*.{ts,py,js}`
+   - `superclaude/**/*.py`
+
+2. **Documentation**
+   - `docs/**/*.md`
+   - `*.md` (root level)
+   - `README*.md`
+
+3. **Configuration**
+   - `*.toml`
+   - `*.yaml, *.yml`
+   - `*.json` (исключая package-lock, node_modules)
+
+4. **Tests**
+   - `tests/**/*.{py,ts,js}`
+   - `**/*.test.{ts,py,js}`
+   - `**/*.spec.{ts,py,js}`
+
+5. **Scripts & Tools**
+   - `scripts/**/*`
+   - `bin/**/*`
+   - `tools/**/*`
+
+**Phase 2: Extract Metadata**
+
+Для каждой категории файлов извлечение:
+- Entry points (main.py, index.ts, cli.py)
+- Ключевые модули и exports
+- API surface (публичные функции/классы)
+- Зависимости (imports, requires)
+
+**Phase 3: Generate Index**
+
+Создание `PROJECT_INDEX.md` со структурой:
+- 📁 Project Structure (древовидный вид главных директорий)
+- 🚀 Entry Points (CLI, API, Tests)
+- 📦 Core Modules (с путями и описаниями)
+- 🔧 Configuration (файлы конфигурации)
+- 📚 Documentation (документация)
+- 🧪 Test Coverage (покрытие тестами)
+- 🔗 Key Dependencies (ключевые зависимости)
+- 📝 Quick Start (быстрый старт)
+
+**Phase 4: Validation**
+
+Проверки качества:
+- ✅ Все entry points идентифицированы?
+- ✅ Core modules задокументированы?
+- ✅ Размер индекса < 5KB?
+- ✅ Формат читаемый человеком?
+
+#### Token Efficiency ROI
+
+**Расчет окупаемости:**
+- Создание индекса: 2,000 токенов (единоразово)
+- Чтение индекса: 3,000 токенов (каждая сессия)
+- Чтение полной кодовой базы: 58,000 токенов (каждая сессия)
+
+**Break-even:** 1 сессия
+**Экономия за 10 сессий:** 550,000 токенов
+**Экономия за 100 сессий:** 5,500,000 токенов
+
+#### Output Format
+
+Создает два файла:
+1. `PROJECT_INDEX.md` (3KB, human-readable)
+2. `PROJECT_INDEX.json` (10KB, machine-readable)
+
+#### Полный промт
+
+```markdown
+---
+name: sc:index-repo
+description: Repository Indexing - 94% token reduction (58K → 3K)
+---
+
+# Repository Index Creator
+
+📊 **Index Creator activated**
+
+## Problem Statement
+
+**Before**: Reading all files → 58,000 tokens every session
+**After**: Read PROJECT_INDEX.md → 3,000 tokens (94% reduction)
+
+## Index Creation Flow
+
+### Phase 1: Analyze Repository Structure
+
+**Parallel analysis** (5 concurrent Glob searches):
+
+1. **Code Structure**
+   ```
+   src/**/*.{ts,py,js,tsx,jsx}
+   lib/**/*.{ts,py,js}
+   superclaude/**/*.py
+   ```
+
+2. **Documentation**
+   ```
+   docs/**/*.md
+   *.md (root level)
+   README*.md
+   ```
+
+3. **Configuration**
+   ```
+   *.toml
+   *.yaml, *.yml
+   *.json (exclude package-lock, node_modules)
+   ```
+
+4. **Tests**
+   ```
+   tests/**/*.{py,ts,js}
+   **/*.test.{ts,py,js}
+   **/*.spec.{ts,py,js}
+   ```
+
+5. **Scripts & Tools**
+   ```
+   scripts/**/*
+   bin/**/*
+   tools/**/*
+   ```
+
+### Phase 2: Extract Metadata
+
+For each file category, extract:
+- Entry points (main.py, index.ts, cli.py)
+- Key modules and exports
+- API surface (public functions/classes)
+- Dependencies (imports, requires)
+
+### Phase 3: Generate Index
+
+Create `PROJECT_INDEX.md` with structure:
+
+```markdown
+# Project Index: {project_name}
+
+Generated: {timestamp}
+
+## 📁 Project Structure
+
+{tree view of main directories}
+
+## 🚀 Entry Points
+
+- CLI: {path} - {description}
+- API: {path} - {description}
+- Tests: {path} - {description}
+
+## 📦 Core Modules
+
+### Module: {name}
+- Path: {path}
+- Exports: {list}
+- Purpose: {1-line description}
+
+## 🔧 Configuration
+
+- {config_file}: {purpose}
+
+## 📚 Documentation
+
+- {doc_file}: {topic}
+
+## 🧪 Test Coverage
+
+- Unit tests: {count} files
+- Integration tests: {count} files
+- Coverage: {percentage}%
+
+## 🔗 Key Dependencies
+
+- {dependency}: {version} - {purpose}
+
+## 📝 Quick Start
+
+1. {setup step}
+2. {run step}
+3. {test step}
+```
+
+### Phase 4: Validation
+
+Quality checks:
+- [ ] All entry points identified?
+- [ ] Core modules documented?
+- [ ] Index size < 5KB?
+- [ ] Human-readable format?
+
+---
+
+## Usage
+
+**Create index**:
+```
+/index-repo
+```
+
+**Update existing index**:
+```
+/index-repo mode=update
+```
+
+**Quick index (skip tests)**:
+```
+/index-repo mode=quick
+```
+
+---
+
+## Token Efficiency
+
+**ROI Calculation**:
+- Index creation: 2,000 tokens (one-time)
+- Index reading: 3,000 tokens (every session)
+- Full codebase read: 58,000 tokens (every session)
+
+**Break-even**: 1 session
+**10 sessions savings**: 550,000 tokens
+**100 sessions savings**: 5,500,000 tokens
+
+---
+
+## Output Format
+
+Creates two files:
+1. `PROJECT_INDEX.md` (3KB, human-readable)
+2. `PROJECT_INDEX.json` (10KB, machine-readable)
+
+---
+
+**Index Creator is now active.** Run to analyze current repository.
+```
+
+---
+
