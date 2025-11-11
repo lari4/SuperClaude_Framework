@@ -276,3 +276,435 @@ ValidationReport = {
 
 ---
 
+## 2. Research Pipeline
+
+**Файл:** `plugins/superclaude/commands/research.md`
+**Назначение:** Параллельный веб-поиск с синтезом на основе доказательств
+**Тип:** Исследовательский пайплайн
+**Время выполнения:** 2-20+ минут (зависит от depth level)
+
+### Схема пайплайна
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                RESEARCH REQUEST                                  │
+│  Input: User query + depth level (optional)                      │
+│  Prompt: Deep Research Agent (research.md)                       │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│         PHASE 1: UNDERSTAND (5-10% effort)                       │
+│  Actions:                                                        │
+│   - Parse user query                                             │
+│   - Extract: primary topic, detail level, constraints            │
+│   - Determine success criteria                                   │
+│  Output: Parsed research context                                 │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│         PHASE 2: PLAN (10-15% effort)                            │
+│  Actions:                                                        │
+│   - Identify key concepts                                        │
+│   - Plan parallel search queries                                 │
+│   - Select sources (official docs, GitHub, blogs)                │
+│   - Estimate depth level:                                        │
+│     • quick: 1-2 searches, 2-3 min                               │
+│     • standard: 3-5 searches, 5-7 min (default)                  │
+│     • deep: 5-10 searches, 10-15 min                             │
+│     • exhaustive: 10+ searches, 20+ min                          │
+│  Output: Search strategy with parallel queries                   │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│         PHASE 3: TODOWRITE (5% effort)                           │
+│  Create task list:                                               │
+│   □ Understanding phase                                          │
+│   □ Search queries planned                                       │
+│   □ Parallel searches executed                                   │
+│   □ Results synthesized                                          │
+│   □ Validation complete                                          │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│       PHASE 4: EXECUTE (50-60% effort)                           │
+│                                                                  │
+│  ┌─────────────────────────────────────────┐                    │
+│  │    WAVE 1: PARALLEL SEARCHES            │                    │
+│  │  ┌──────────┬──────────┬──────────┐     │                    │
+│  │  │ Tavily   │ Context7 │ WebFetch │     │                    │
+│  │  │   MCP    │   MCP    │   Tool   │     │                    │
+│  │  └──────────┴──────────┴──────────┘     │                    │
+│  │  Execute simultaneously (parallel)       │                    │
+│  │  Output: Search results 1-N              │                    │
+│  └─────────────────────────────────────────┘                    │
+│                    │                                             │
+│                    ▼                                             │
+│  ┌─────────────────────────────────────────┐                    │
+│  │    CHECKPOINT: ANALYZE RESULTS          │                    │
+│  │   - Verify source credibility           │                    │
+│  │   - Extract key information             │                    │
+│  │   - Identify information gaps           │                    │
+│  │   Output: Analysis + gaps identified    │                    │
+│  └─────────────────────────────────────────┘                    │
+│                    │                                             │
+│                    ▼                                             │
+│  ┌─────────────────────────────────────────┐                    │
+│  │    WAVE 2: FOLLOW-UP SEARCHES           │                    │
+│  │   - Fill identified gaps                │                    │
+│  │   - Verify conflicting information      │                    │
+│  │   - Find code examples                  │                    │
+│  │  Execute in parallel (if multiple)      │                    │
+│  │  Output: Additional results             │                    │
+│  └─────────────────────────────────────────┘                    │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│       PHASE 5: VALIDATE (10-15% effort)                          │
+│  Quality checks:                                                 │
+│   ✓ Official documentation cited?                                │
+│   ✓ Multiple sources confirm findings?                           │
+│   ✓ Code examples verified?                                      │
+│   ✓ Confidence score ≥ 0.85?                                     │
+│  Output: Validation report                                       │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│              PHASE 6: SYNTHESIZE                                 │
+│  Format output:                                                  │
+│   ## Research Summary                                            │
+│   {2-3 sentence overview}                                        │
+│                                                                  │
+│   ## Key Findings                                                │
+│   1. {Finding with source citation}                              │
+│   2. {Finding with source citation}                              │
+│   3. {Finding with source citation}                              │
+│                                                                  │
+│   ## Sources                                                     │
+│   - 📚 Official: {url}                                           │
+│   - 💻 GitHub: {url}                                             │
+│   - 📝 Blog: {url}                                               │
+│                                                                  │
+│   ## Confidence: {score}/1.0                                     │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Передача данных между этапами
+
+**1. Research Request → Understand:**
+```
+ResearchInput = {
+  query: string,
+  depth_level?: "quick" | "standard" | "deep" | "exhaustive",
+  time_constraints?: string
+}
+```
+
+**2. Understand → Plan:**
+```
+ParsedResearch = {
+  primary_topic: string,
+  detail_level: string,
+  time_constraints?: string,
+  success_criteria: string[]
+}
+```
+
+**3. Plan → Execute:**
+```
+SearchStrategy = {
+  depth_level: "quick" | "standard" | "deep" | "exhaustive",
+  parallel_queries: SearchQuery[],
+  sources_selected: ("Tavily" | "Context7" | "WebFetch" | "WebSearch")[],
+  estimated_time: string
+}
+
+SearchQuery = {
+  query: string,
+  source: string,
+  priority: number
+}
+```
+
+**4. Execute (Wave 1) → Checkpoint:**
+```
+SearchResults = {
+  results: Result[],
+  sources: Source[]
+}
+
+Result = {
+  content: string,
+  source: string,
+  url: string,
+  credibility: number,
+  timestamp: string
+}
+```
+
+**5. Checkpoint → Execute (Wave 2):**
+```
+AnalysisGaps = {
+  gaps_identified: string[],
+  follow_up_queries: SearchQuery[],
+  conflicting_info: ConflictingInfo[]
+}
+```
+
+**6. Execute (Wave 2) → Validate:**
+```
+CompleteResults = {
+  initial_results: Result[],
+  follow_up_results: Result[],
+  total_sources: number
+}
+```
+
+**7. Validate → Synthesize:**
+```
+ValidationReport = {
+  official_docs_cited: boolean,
+  multiple_sources: boolean,
+  code_examples_verified: boolean,
+  confidence_score: number,
+  concerns: string[]
+}
+```
+
+**8. Synthesize → Output:**
+```
+ResearchOutput = {
+  summary: string,
+  key_findings: Finding[],
+  sources: Source[],
+  confidence: number
+}
+
+Finding = {
+  text: string,
+  source_citation: string,
+  evidence: string[]
+}
+```
+
+### Используемые промпты
+
+1. **Deep Research Agent** (`research.md`) - Main research protocol
+2. **Tavily MCP** - Web search with extraction
+3. **Context7 MCP** - Official documentation lookup
+4. **Sequential MCP** - Reasoning support (optional)
+
+### Token Budget
+
+- **Understand:** 50-100 tokens
+- **Plan:** 100-200 tokens
+- **TodoWrite:** 50 tokens
+- **Execute Wave 1:** 500-2,000 tokens (depends on # searches)
+- **Checkpoint:** 200-500 tokens
+- **Execute Wave 2:** 300-1,000 tokens
+- **Validate:** 100-200 tokens
+- **Synthesize:** 300-500 tokens
+
+**Total by depth:**
+- **Quick:** 1,600-4,550 tokens
+- **Standard:** 2,000-6,000 tokens
+- **Deep:** 3,000-10,000 tokens
+- **Exhaustive:** 5,000-20,000 tokens
+
+### Performance
+
+- **Parallel vs Sequential:** 3-5x faster
+- **Token Efficiency:** MCP servers reduce redundancy
+- **Confidence Target:** ≥ 0.85
+
+---
+
+## 3. Repository Indexing Pipeline
+
+**Файл:** `plugins/superclaude/commands/index-repo.md`
+**Назначение:** Создание компактного индекса репозитория для 94% token reduction
+**Тип:** Оптимизационный пайплайн
+**Время выполнения:** 2-5 минут (единоразово)
+
+### Схема пайплайна
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│              INDEX-REPO COMMAND                                  │
+│  Input: Repository path (default: current directory)             │
+│  Prompt: Repository Index Creator (index-repo.md)                │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│         PHASE 1: ANALYZE REPOSITORY STRUCTURE                    │
+│         (Parallel analysis - 5 concurrent Glob searches)         │
+│                                                                  │
+│  ┌──────────┬──────────┬──────────┬──────────┬──────────┐       │
+│  │   Code   │   Docs   │  Config  │  Tests   │ Scripts  │       │
+│  │Structure │          │          │          │  & Tools │       │
+│  └──────────┴──────────┴──────────┴──────────┴──────────┘       │
+│       │          │          │          │          │             │
+│       ▼          ▼          ▼          ▼          ▼             │
+│  src/**/*.   docs/**/*.  *.toml   tests/**/*.  scripts/**/*    │
+│  {ts,py,js}  md          *.yaml   {py,ts,js}   bin/**/*        │
+│  lib/**/*.   *.md        *.json   **/*.test.*  tools/**/*      │
+│  {ts,py,js}  README*.md           **/*.spec.*                  │
+│                                                                  │
+│  Output: 5 file lists (parallel)                                 │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│            PHASE 2: EXTRACT METADATA                             │
+│  For each file category:                                         │
+│   - Entry points (main.py, index.ts, cli.py)                    │
+│   - Key modules and exports                                      │
+│   - API surface (public functions/classes)                       │
+│   - Dependencies (imports, requires)                             │
+│                                                                  │
+│  Output: Metadata dict per category                              │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│          PHASE 3: GENERATE INDEX                                 │
+│  Create PROJECT_INDEX.md with structure:                         │
+│   📁 Project Structure (tree view)                               │
+│   🚀 Entry Points (CLI, API, Tests)                              │
+│   📦 Core Modules (with paths and descriptions)                  │
+│   🔧 Configuration (config files)                                │
+│   📚 Documentation (docs)                                        │
+│   🧪 Test Coverage (unit, integration counts)                    │
+│   🔗 Key Dependencies (with versions)                            │
+│   📝 Quick Start (setup, run, test steps)                        │
+│                                                                  │
+│  Also create PROJECT_INDEX.json (machine-readable)               │
+│                                                                  │
+│  Output: Two files created                                       │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│           PHASE 4: VALIDATION                                    │
+│  Quality checks:                                                 │
+│   □ All entry points identified?                                 │
+│   □ Core modules documented?                                     │
+│   □ Index size < 5KB?                                            │
+│   □ Human-readable format?                                       │
+│                                                                  │
+│  Output: Validation report                                       │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                 INDEX CREATED                                    │
+│  Files:                                                          │
+│   - PROJECT_INDEX.md (3KB, human-readable)                       │
+│   - PROJECT_INDEX.json (10KB, machine-readable)                 │
+│                                                                  │
+│  Token Efficiency:                                               │
+│   Before: 58,000 tokens (full codebase read)                    │
+│   After:  3,000 tokens (read index)                             │
+│   Savings: 94% reduction                                         │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Передача данных между этапами
+
+**1. Command → Phase 1:**
+```
+IndexInput = {
+  repo_path: string,
+  mode?: "create" | "update" | "quick"
+}
+```
+
+**2. Phase 1 → Phase 2:**
+```
+FileStructure = {
+  code_files: string[],
+  docs_files: string[],
+  config_files: string[],
+  test_files: string[],
+  script_files: string[]
+}
+```
+
+**3. Phase 2 → Phase 3:**
+```
+ExtractedMetadata = {
+  entry_points: EntryPoint[],
+  core_modules: Module[],
+  api_surface: API[],
+  dependencies: Dependency[]
+}
+
+EntryPoint = {
+  type: "CLI" | "API" | "Test",
+  path: string,
+  description: string
+}
+
+Module = {
+  name: string,
+  path: string,
+  exports: string[],
+  purpose: string
+}
+```
+
+**4. Phase 3 → Phase 4:**
+```
+GeneratedIndex = {
+  markdown_file: string,
+  json_file: string,
+  markdown_size: number,
+  json_size: number
+}
+```
+
+**5. Phase 4 → Output:**
+```
+ValidationResult = {
+  all_entry_points_found: boolean,
+  core_modules_documented: boolean,
+  size_check: boolean,
+  human_readable: boolean,
+  issues: string[]
+}
+```
+
+### Используемые промпты
+
+1. **Repository Index Creator** (`index-repo.md`) - Main indexing protocol
+2. **Glob searches** (5 parallel) - File discovery
+
+### Token Budget
+
+- **Phase 1 (5 parallel globs):** 200-500 tokens
+- **Phase 2 (metadata extraction):** 500-1,000 tokens
+- **Phase 3 (index generation):** 800-1,500 tokens
+- **Phase 4 (validation):** 100-200 tokens
+
+**Total (one-time):** 1,600-3,200 tokens
+
+### ROI Calculation
+
+**One-time cost:** 2,000 tokens (index creation)
+**Per-session cost:**
+- Without index: 58,000 tokens (full codebase read)
+- With index: 3,000 tokens (index read)
+- **Savings per session:** 55,000 tokens (94%)
+
+**Break-even:** 1 session
+**10 sessions savings:** 550,000 tokens
+**100 sessions savings:** 5,500,000 tokens
+
+---
+
